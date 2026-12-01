@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 首爾行程路線地圖 (12/17 - 12/21)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif; display: flex; height: 100vh; background: #f8f9fa; color: #212529; }
+  #sidebar { width: 360px; background: #ffffff; border-right: 1px solid #dee2e6; display: flex; flex-direction: column; z-index: 1000; box-shadow: 2px 0 8px rgba(0,0,0,0.06); }
+  .header { padding: 18px 20px 14px; background: #1e293b; color: #ffffff; }
+  .header h1 { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+  .header p { font-size: 12px; color: #cbd5e1; }
+  .mode-switch { display: flex; padding: 10px 16px; gap: 8px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; }
+  .mode-btn { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer; color: #475569; transition: all 0.15s; }
+  .mode-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+  .day-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; }
+  .day-btn { padding: 6px 11px; border: 1px solid #cbd5e1; border-radius: 16px; background: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; color: #334155; transition: all 0.15s; }
+  .day-btn:hover { background: #f1f5f9; }
+  .day-btn.active { color: #ffffff; border-color: transparent; }
+  #itinerary-list { flex: 1; overflow-y: auto; padding: 14px 16px; }
+  .day-summary { font-size: 12.5px; background: #f8fafc; border-left: 4px solid #3b82f6; padding: 10px 12px; border-radius: 4px; margin-bottom: 14px; line-height: 1.5; }
+  .day-summary.warn { background: #fef2f2; border-left-color: #ef4444; color: #991b1b; }
+  .stop-card { display: flex; gap: 10px; padding: 10px; margin-bottom: 8px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; transition: background 0.15s, border-color 0.15s; background: #ffffff; }
+  .stop-card:hover { background: #f8fafc; border-color: #94a3b8; }
+  .stop-num { width: 24px; height: 24px; border-radius: 50%; color: #ffffff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+  .stop-info { flex: 1; }
+  .stop-title { font-size: 13.5px; font-weight: 700; color: #0f172a; margin-bottom: 2px; }
+  .stop-meta { font-size: 11.5px; color: #64748b; line-height: 1.4; }
+  .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 600; margin-left: 4px; vertical-align: middle; }
+  .badge-stay { background: #e0e7ff; color: #3730a3; }
+  .badge-warn { background: #fee2e2; color: #b91c1c; }
+  #map { flex: 1; height: 100%; }
+  .custom-marker { display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 700; font-size: 12px; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.35); }
+
+  @media (max-width: 768px) {
+    body { flex-direction: column-reverse; }
+    #map { height: 50vh; width: 100%; flex: none; }
+    #sidebar { width: 100%; height: 50vh; border-right: none; border-top: 1px solid #dee2e6; }
+    .header { padding: 10px 14px; }
+    .header h1 { font-size: 15px; }
+  }
+
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <div class="header">
+    <h1>🇰🇷 首爾行程路線地圖</h1>
+    <p>2026/12/17 (四) – 12/21 (一) ｜ 住處：忠武路站</p>
+  </div>
+  <div class="mode-switch">
+    <button class="mode-btn active" id="btn-recommended" onclick="setMode('recommended')">✅ 推薦重組方案</button>
+    <button class="mode-btn" id="btn-original" onclick="setMode('original')">⚠️ 原文件行程</button>
+  </div>
+  <div class="day-tabs" id="day-tabs"></div>
+  <div id="itinerary-list"></div>
+</div>
+<div id="map"></div>
+<script>
+const COLORS = { day1: '#64748b', day2: '#2563eb', day3: '#d97706', day4: '#059669', day5: '#7c3aed' };
+const DATA = {
+  recommended: {
+    day1: {
+      label: 'DAY 1 (12/17)',
+      summary: '抵達仁川 T1 → 搭 6001 巴士直達忠武路放行李，晚餐於忠武路／明洞周邊解決。',
+      warn: false,
+      stops: [
+        { name: '仁川國際機場 T1', time: '19:15 抵達', note: '5B-4 月台搭 6001 機場巴士（約 62 分鐘）', lat: 37.4602, lng: 126.4407 },
+        { name: 'Namsan Central View Suite (住處)', time: '約 21:30', note: '忠武路站下車步行 6 分鐘；晚餐改於忠武路／明洞周邊', lat: 37.5621, lng: 126.9922, stay: true }
+      ]
+    },
+    day2: {
+      label: 'DAY 2 (12/18)',
+      summary: '【中區北側 → 市廳／光化門】MMCA 與北村緊鄰一次走完；晚上滑冰＋聖誕市集後直接於明洞／市廳吃晚餐，不繞去弘大。',
+      warn: false,
+      stops: [
+        { name: 'Namsan Central View Suite (出發)', time: '09:30', note: '從忠武路出發往安國／三清洞', lat: 37.5621, lng: 126.9922, stay: true },
+        { name: 'MMCA Seoul 國立現代美術館', time: '10:00', note: 'Do Ho Suh 特展（週一 17:00 搶票）', lat: 37.5786, lng: 126.9804 },
+        { name: '北村韓屋村 ＋ 傳統茶屋', time: '11:30', note: '距 MMCA 步行 5–10 分鐘，順遊不重複移動', lat: 37.5826, lng: 126.9830 },
+        { name: '廣藏市場 (午餐)', time: '13:00', note: '搭公車或計程車約 10 分鐘', lat: 37.5701, lng: 126.9997 },
+        { name: '德壽宮 → 貞洞路 → SeMA 本館', time: '14:30', note: '石牆路散步，視體力加排首爾市立美術館本館', lat: 37.5658, lng: 126.9751 },
+        { name: '首爾廣場滑冰場', time: '17:30', note: '12/18 開幕日，需自備手套、提前 30 分鐘現場購票', lat: 37.5656, lng: 126.9780 },
+        { name: '光化門聖誕市集', time: '19:00', note: '可順路走清溪川燈節', lat: 37.5724, lng: 126.9769 },
+        { name: '香港飯店0410 明洞店 (晚餐)', time: '20:30', note: '改吃明洞分店，飯後步行即可回忠武路住處', lat: 37.5635, lng: 126.9845 }
+      ]
+    },
+    day3: {
+      label: 'DAY 3 (12/19)',
+      summary: '【東區 ＋ 漢南洞 ＋ 南山一筆畫】馬場洞吃韓牛 → 往南看 Leeum → 往北上南山看夜景 → 東大門汗蒸幕放鬆回住處。',
+      warn: false,
+      stops: [
+        { name: 'Namsan Central View Suite (出發)', time: '11:00', note: '搭地鐵 5 號線往馬場站', lat: 37.5621, lng: 126.9922, stay: true },
+        { name: 'Woo Hara (우하라) 馬場洞韓牛', time: '11:45', note: '午餐吃韓牛（出發前確認週六午間營業）', lat: 37.5670, lng: 127.0410 },
+        { name: 'Leeum 美術館 (漢南洞)', time: '14:00', note: '特展 KOO JEONG A ＋ 常設展（建議先預約）', lat: 37.5384, lng: 126.9993 },
+        { name: '南山纜車 ＋ N Seoul Tower', time: '16:45', note: '週六排隊久，建議傍晚前上山看夕陽＋夜景', lat: 37.5512, lng: 126.9882 },
+        { name: 'SPAREX 東大門汗蒸幕', time: '20:30', note: '明洞／忠武路晚餐後前往，離住處僅 1–2 站', lat: 37.5668, lng: 127.0073 }
+      ]
+    },
+    day4: {
+      label: 'DAY 4 (12/20)',
+      summary: '【西區專場：汝矣島 ＋ 弘大／延南洞】早上開門先逛龐畢度（避免 18:00 閉館壓力），下午起集中攻略延南洞與弘大美食。',
+      warn: false,
+      stops: [
+        { name: 'Namsan Central View Suite (出發)', time: '09:15', note: '搭地鐵往汝矣島 63 大廈', lat: 37.5621, lng: 126.9922, stay: true },
+        { name: '韓華龐畢度中心 (63 大廈)', time: '10:00', note: '夏卡爾、Refik Anadol（週日 18:00 閉館，早上逛最從容）', lat: 37.5194, lng: 126.9403 },
+        { name: '翁達來燉雞 (弘大入口站店)', time: '13:00', note: '從汝矣島移動至弘大吃午餐（可依胃口與晚餐二選一）', lat: 37.5553, lng: 126.9231 },
+        { name: 'Jo&Dawson (延南洞)', time: '15:00', note: '12:00 開門，排在下午茶時段不撲空', lat: 37.5646, lng: 126.9238 },
+        { name: '一心鰻魚 (弘大總店)', time: '18:30', note: '晚餐後搭 2 號線直回乙支路3街／忠武路', lat: 37.5594, lng: 126.9239 }
+      ]
+    },
+    day5: {
+      label: 'DAY 5 (12/21)',
+      summary: '退房前往金浦機場，搭 13:45 CI261 返回台灣。建議 10:15 出發（乙支路4街搭 5 號線直達金浦）。',
+      warn: false,
+      stops: [
+        { name: 'Namsan Central View Suite (退房)', time: '10:15', note: '步行至乙支路4街站搭 5 號線免轉車', lat: 37.5621, lng: 126.9922, stay: true },
+        { name: '金浦國際機場', time: '11:30', note: 'CI261 13:45 起飛返台', lat: 37.5587, lng: 126.7945 }
+      ]
+    }
+  },
+  original: {
+    day1: {
+      label: 'DAY 1 (12/17)',
+      summary: '已劃掉新村改找住處附近晚餐，動線合理。',
+      warn: false,
+      stops: [
+        { name: '仁川國際機場 T1', time: '19:15 抵達', note: '搭 6001 巴士', lat: 37.4602, lng: 126.4407 },
+        { name: 'Namsan Central View Suite (住處)', time: '約 21:30', note: '忠武路站附近', lat: 37.5621, lng: 126.9922, stay: true }
+      ]
+    },
+    day2: {
+      label: 'DAY 2 (12/18)',
+      summary: '⚠️ 晚上為了吃連鎖店「香港飯店0410」特地從光化門跨區去弘大，來回多花約 70–80 分鐘。',
+      warn: true,
+      stops: [
+        { name: 'MMCA Seoul', time: '早上', note: 'Do Ho Suh', lat: 37.5786, lng: 126.9804 },
+        { name: '廣藏市場 (午餐)', time: '中午', note: '往東移動', lat: 37.5701, lng: 126.9997 },
+        { name: '德壽宮 → 貞洞路 → 市政廳', time: '下午', note: '往西折返', lat: 37.5658, lng: 126.9751 },
+        { name: '首爾廣場滑冰場', time: '晚上', note: '市政廳前', lat: 37.5656, lng: 126.9780 },
+        { name: '光化門聖誕市集', time: '晚上', note: '光化門廣場', lat: 37.5724, lng: 126.9769 },
+        { name: '香港飯店0410 弘大入口站店', time: '晚餐', note: '⚠️ 特地跨區西行吃連鎖店', lat: 37.5559, lng: 126.9221, warn: true },
+        { name: '回忠武路住處', time: '夜', note: '再搭車回中區', lat: 37.5621, lng: 126.9922, stay: true }
+      ]
+    },
+    day3: {
+      label: 'DAY 3 (12/19)',
+      summary: '⚠️ 全趟最折返：北村(北) → 馬場洞(東) → 漢南洞(南) → 南山(中) → 弘大(西) → 忠武路(中)，繞首爾一大圈。',
+      warn: true,
+      stops: [
+        { name: '北村韓屋村', time: '早上', note: '中區北側', lat: 37.5826, lng: 126.9830 },
+        { name: 'Woo Hara (馬場洞韓牛)', time: '午餐', note: '大跨度往東', lat: 37.5670, lng: 127.0410 },
+        { name: 'Leeum 美術館', time: '下午', note: '漢南洞', lat: 37.5384, lng: 126.9993 },
+        { name: '南山纜車 ＋ N Seoul Tower', time: '晚上', note: '週六排隊易延誤', lat: 37.5512, lng: 126.9882 },
+        { name: '一心鰻魚 (弘大總店)', time: '晚餐', note: '⚠️ 跨區往西至弘大', lat: 37.5594, lng: 126.9239, warn: true },
+        { name: '回忠武路住處', time: '夜', note: '再搭車回中區', lat: 37.5621, lng: 126.9922, stay: true }
+      ]
+    },
+    day4: {
+      label: 'DAY 4 (12/20)',
+      summary: '⚠️ Jo&Dawson 12:00 才開門無法當早餐；且 延南洞(西) → 汝矣島(西南) → 弘大(西) → 東大門(東) 嚴重來回拉車。',
+      warn: true,
+      stops: [
+        { name: 'Jo&Dawson (延南洞)', time: '早上', note: '⚠️ 12:00 才開門，早餐時段會撲空', lat: 37.5646, lng: 126.9238, warn: true },
+        { name: '韓華龐畢度中心 (63 大廈)', time: '下午', note: '汝矣島（週日 18:00 閉館）', lat: 37.5194, lng: 126.9403 },
+        { name: '翁達來燉雞 (弘大店)', time: '晚餐', note: '⚠️ 又折返弘大', lat: 37.5553, lng: 126.9231, warn: true },
+        { name: 'SPAREX 東大門汗蒸幕', time: '晚上', note: '⚠️ 橫跨整個市區到東大門', lat: 37.5668, lng: 127.0073, warn: true }
+      ]
+    },
+    day5: {
+      label: 'DAY 5 (12/21)',
+      summary: '前往金浦機場搭 13:45 CI261。',
+      warn: false,
+      stops: [
+        { name: 'Namsan Central View Suite', time: '早上', note: '忠武路出發', lat: 37.5621, lng: 126.9922, stay: true },
+        { name: '金浦國際機場', time: '13:45 起飛', note: 'CI261', lat: 37.5587, lng: 126.7945 }
+      ]
+    }
+  }
+};
+const map = L.map('map').setView([37.5621, 126.9800], 13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19 }).addTo(map);
+let currentMode = 'recommended', currentDay = 'day2', layerGroup = L.layerGroup().addTo(map), markersMap = [];
+function createNumberedIcon(num, color) {
+  return L.divIcon({ className: '', html: `<div class="custom-marker" style="background:${color}; width:26px; height:26px;">${num}</div>`, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -14] });
+}
+function renderTabs() {
+  const tabsEl = document.getElementById('day-tabs'); tabsEl.innerHTML = '';
+  ['day1', 'day2', 'day3', 'day4', 'day5'].forEach(d => {
+    const btn = document.createElement('button');
+    btn.className = 'day-btn' + (currentDay === d ? ' active' : '');
+    btn.textContent = DATA[currentMode][d].label.split(' ')[0] + ' ' + DATA[currentMode][d].label.split(' ')[1];
+    if (currentDay === d) btn.style.background = COLORS[d];
+    btn.onclick = () => { currentDay = d; renderAll(); };
+    tabsEl.appendChild(btn);
+  });
+}
+function renderAll() {
+  renderTabs(); layerGroup.clearLayers(); markersMap = [];
+  const dayData = DATA[currentMode][currentDay], color = COLORS[currentDay], listEl = document.getElementById('itinerary-list');
+  let html = `<div class="day-summary ${dayData.warn ? 'warn' : ''}">${dayData.summary}</div>`;
+  const latlngs = [];
+  dayData.stops.forEach((s, idx) => {
+    const num = idx + 1; latlngs.push([s.lat, s.lng]);
+    const marker = L.marker([s.lat, s.lng], { icon: createNumberedIcon(num, color) })
+      .bindPopup(`<b>${num}. ${s.name}</b><br><span style="color:#475569;font-size:12px;">${s.time}</span><br><span style="font-size:12px;">${s.note}</span>`).addTo(layerGroup);
+    markersMap.push(marker);
+    let badges = (s.stay ? `<span class="badge badge-stay">住處</span>` : '') + (s.warn ? `<span class="badge badge-warn">注意</span>` : '');
+    html += `<div class="stop-card" onclick="focusStop(${idx})"><div class="stop-num" style="background:${color}">${num}</div><div class="stop-info"><div class="stop-title">${s.name}${badges}</div><div class="stop-meta"><strong>${s.time}</strong> · ${s.note}</div></div></div>`;
+  });
+  if (latlngs.length > 1) L.polyline(latlngs, { color: color, weight: 4, opacity: 0.8, dashArray: currentMode === 'original' ? '8, 8' : null }).addTo(layerGroup);
+  listEl.innerHTML = html;
+  if (latlngs.length > 0) map.fitBounds(L.latLngBounds(latlngs), { padding: [50, 50], maxZoom: 14 });
+}
+function focusStop(idx) { const m = markersMap[idx]; if (m) { map.setView(m.getLatLng(), 15, { animate: true }); m.openPopup(); } }
+function setMode(mode) { currentMode = mode; document.getElementById('btn-recommended').classList.toggle('active', mode === 'recommended'); document.getElementById('btn-original').classList.toggle('active', mode === 'original'); renderAll(); }
+renderAll();
+</script>
+</body>
+</html>
